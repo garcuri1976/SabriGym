@@ -108,9 +108,9 @@ app.post('/api/clases', (req, res) => {
 
 app.put('/api/clases/:id', (req, res) => {
     const { id } = req.params;
-    const { nombre, dia, hora, precio } = req.body;
-    const query = 'UPDATE clases SET nombre = ?, dia = ?, hora = ?, precio = ? WHERE id = ?';
-    db.query(query, [nombre, dia, hora, precio, id], (err, result) => {
+    const { nombre, dia, hora, precio, activa } = req.body;
+    const query = 'UPDATE clases SET nombre = ?, dia = ?, hora = ?, precio = ?, activa = ? WHERE id = ?';
+    db.query(query, [nombre, dia, hora, precio, activa, id], (err, result) => {
         if (err) return handleDbError(res, err, 'Error al actualizar clase');
         res.json({ message: 'Clase actualizada exitosamente' });
     });

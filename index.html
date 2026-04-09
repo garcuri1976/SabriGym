@@ -165,7 +165,7 @@
                 <div class="card">
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h5 class="mb-0">Asignación de Alumnos a Clases</h5>
-                        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#asignacionModal">
+                        <button class="btn btn-primary" onclick="nuevaAsignacion()">
                             <i class="bi bi-plus-circle"></i> Nueva Asignación
                         </button>
                     </div>
@@ -175,10 +175,7 @@
                                 <thead>
                                     <tr>
                                         <th>ID</th>
-                                        <th>Alumno</th>
                                         <th>Clase</th>
-                                        <th>Fecha Inicio</th>
-                                        <th>Estado</th>
                                         <th>Acciones</th>
                                     </tr>
                                 </thead>
@@ -304,47 +301,171 @@
 
     <!-- Modal Asignación -->
     <div class="modal fade" id="asignacionModal" tabindex="-1">
-        <div class="modal-dialog">
+        <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">Nueva Asignación</h5>
+                    <h5 class="modal-title">Asignación de Alumnos a Clase</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
-                    <form id="asignacionForm">
-                        <div class="mb-3">
-                            <label class="form-label">Alumno</label>
-                            <div class="input-group mb-2">
-                                <input type="text" class="form-control" id="busquedaAlumnoAsignacion" placeholder="Buscar alumno por apellido o nombre..." style="max-width: 300px;" oninput="filtrarAlumnosPorLetra()">
-                                <button class="btn btn-outline-secondary" type="button" onclick="limpiarBusquedaAlumnoAsignacion()">
-                                    <i class="bi bi-x-circle"></i> Limpiar
-                                </button>
-                            </div>
-                            <select class="form-select" id="asignacionAlumno" required size="6" style="height: auto;">
-                                <option value="">Seleccionar...</option>
-                            </select>
-                        </div>
+                    <!-- Paso 1: Selección de Clase -->
+                    <div id="paso1SeleccionClase">
+                        <h6 class="mb-3">Paso 1: Seleccionar Clase</h6>
                         <div class="mb-3">
                             <label class="form-label">Clase</label>
                             <div class="input-group mb-2">
-                                <input type="text" class="form-control" id="busquedaClaseAsignacion" placeholder="Buscar clase por nombre, día u hora..." style="max-width: 300px;" oninput="filtrarClasesPorTexto()">
+                                <input type="text" class="form-control" id="busquedaClaseAsignacion" placeholder="Buscar clase por nombre, día u hora..." oninput="filtrarClasesPorTexto()">
                                 <button class="btn btn-outline-secondary" type="button" onclick="limpiarBusquedaClaseAsignacion()">
                                     <i class="bi bi-x-circle"></i> Limpiar
                                 </button>
                             </div>
-                            <select class="form-select" id="asignacionClase" required size="4" style="height: auto;">
+                            <select class="form-select" id="asignacionClase" required size="6" style="height: auto;">
                                 <option value="">Seleccionar...</option>
                             </select>
                         </div>
-                        <div class="mb-3">
+                        <div class="d-flex justify-content-end">
+                            <button type="button" class="btn btn-primary" onclick="seleccionarClaseAsignacion()" id="btnSeleccionarClase" disabled>
+                                Continuar <i class="bi bi-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Paso 2: Selección de Alumnos -->
+                    <div id="paso2SeleccionAlumnos" style="display: none;">
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <h6>Clase Seleccionada: <span id="claseSeleccionadaNombre" class="badge bg-primary"></span></h6>
+                            </div>
+                            <div class="col-md-6 text-end">
+                                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="volverPaso1()">
+                                    <i class="bi bi-arrow-left"></i> Cambiar Clase
+                                </button>
+                            </div>
+                        </div>
+
+                        <h6 class="mb-3">Paso 2: Seleccionar Alumnos</h6>
+                        <div class="row">
+                            <!-- Panel de búsqueda -->
+                            <div class="col-md-5">
+                                <div class="mb-3">
+                                    <label class="form-label">Buscar Alumnos</label>
+                                    <div class="input-group mb-2">
+                                        <input type="text" class="form-control" id="busquedaAlumnoAsignacion" placeholder="Buscar por apellido o nombre..." oninput="filtrarAlumnosPorTexto()">
+                                        <button class="btn btn-outline-secondary" type="button" onclick="limpiarBusquedaAlumnoAsignacion()">
+                                            <i class="bi bi-x-circle"></i> Limpiar
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                <!-- Lista de alumnos disponibles -->
+                                <div class="border rounded p-2" style="max-height: 300px; overflow-y: auto;">
+                                    <div id="listaAlumnosDisponibles">
+                                        <!-- Se llenará dinámicamente -->
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Panel de alumnos seleccionados -->
+                            <div class="col-md-7">
+                                <div class="mb-3">
+                                    <label class="form-label">Alumnos Seleccionados (<span id="contadorSeleccionados">0</span>)</label>
+                                </div>
+                                
+                                <!-- Cuadrícula de alumnos seleccionados -->
+                                <div class="border rounded p-2" style="max-height: 350px; overflow-y: auto;">
+                                    <div id="cuadriculaAlumnosSeleccionados" class="row g-2">
+                                        <!-- Se llenará dinámicamente -->
+                                    </div>
+                                    <div id="mensajeSinSeleccion" class="text-muted text-center py-4">
+                                        <i class="bi bi-person-plus"></i> No hay alumnos seleccionados
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-3">
                             <label class="form-label">Fecha de Inicio</label>
                             <input type="date" class="form-control" id="asignacionFecha" required>
                         </div>
-                    </form>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="button" class="btn btn-primary" onclick="guardarAsignacion()">Guardar</button>
+                    <button type="button" class="btn btn-primary" onclick="guardarAsignacion()" id="btnGuardarAsignacion" style="display: none;">
+                        <i class="bi bi-check-circle"></i> Confirmar Asignación
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Ver Detalles de Clase -->
+    <div class="modal fade" id="verClaseModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Detalles de la Clase</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- Información de la clase -->
+                    <div class="card mb-3">
+                        <div class="card-header bg-primary text-white">
+                            <h6 class="mb-0">Información de la Clase</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <strong>Nombre:</strong> <span id="verClaseNombre"></span>
+                                </div>
+                                <div class="col-md-6">
+                                    <strong>Día:</strong> <span id="verClaseDia"></span>
+                                </div>
+                                <div class="col-md-6">
+                                    <strong>Hora:</strong> <span id="verClaseHora"></span>
+                                </div>
+                                <div class="col-md-6">
+                                    <strong>Precio:</strong> $<span id="verClasePrecio"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Alumnos asignados -->
+                    <div class="card">
+                        <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                            <h6 class="mb-0">Alumnos Asignados (<span id="verClaseCantidadAlumnos">0</span>)</h6>
+                            <button class="btn btn-sm btn-light" onclick="editarAsignacionPorClase(verClaseIdActual)">
+                                <i class="bi bi-pencil"></i> Modificar Asignación
+                            </button>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>Nombre</th>
+                                            <th>Teléfono</th>
+                                            <th>Fecha Inicio</th>
+                                            <th>Estado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="verClaseAlumnos">
+                                        <!-- Se llenará dinámicamente -->
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div id="verClaseSinAlumnos" class="text-center text-muted py-3" style="display: none;">
+                                <i class="bi bi-person-x"></i> No hay alumnos asignados a esta clase
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                    <button type="button" class="btn btn-warning" onclick="editarAsignacionPorClase(verClaseIdActual)">
+                        <i class="bi bi-pencil"></i> Modificar Asignación
+                    </button>
                 </div>
             </div>
         </div>

@@ -646,20 +646,6 @@ function actualizarSelects() {
         });
         if (currentValue) select.value = currentValue;
     });
-
-    // Actualizar select de clases
-    const selectClases = document.querySelectorAll('#asignacionClase, #pagoClase');
-    selectClases.forEach(select => {
-        const currentValue = select.value;
-        select.innerHTML = '<option value="">Seleccionar...</option>';
-        clases.forEach(clase => {
-            const option = document.createElement('option');
-            option.value = clase.id;
-            option.textContent = `${clase.nombre} - ${clase.dia} ${clase.hora}`;
-            select.appendChild(option);
-        });
-        if (currentValue) select.value = currentValue;
-    });
 }
 
 // Funciones para cargar opciones en los selectores
@@ -696,13 +682,22 @@ async function cargarAlumnosSelect() {
     }
 }
 
-async function cargarClasesSelect() {
+// Función para verificar si una clase tiene alumnos asignados
+function claseTieneAlumnos(claseId) {
+    return asignaciones.some(a => a.clase_id === claseId);
+}
+
+// Función para cargar clases en el select de asignación (solo clases sin alumnos)
+function actualizarSelectClasesAsignacion() {
     try {
         const select = document.getElementById('asignacionClase');
         select.innerHTML = '<option value="">Seleccionar...</option>';
         
+        // Filtrar solo clases sin alumnos asignadas
+        const clasesSinAlumnos = clases.filter(clase => !claseTieneAlumnos(clase.id));
+        
         // Ordenar clases por nombre
-        const clasesOrdenadas = [...clases].sort((a, b) => a.nombre.localeCompare(b.nombre));
+        const clasesOrdenadas = clasesSinAlumnos.sort((a, b) => a.nombre.localeCompare(b.nombre));
         
         clasesOrdenadas.forEach(clase => {
             const option = document.createElement('option');
@@ -710,8 +705,50 @@ async function cargarClasesSelect() {
             option.textContent = `${clase.nombre} - ${clase.dia} ${clase.hora}`;
             select.appendChild(option);
         });
+        
+        // Si no hay clases disponibles, mostrar mensaje
+        if (clasesSinAlumnos.length === 0) {
+            const option = document.createElement('option');
+            option.value = "";
+            option.textContent = "No hay clases disponibles sin alumnos";
+            option.disabled = true;
+            select.appendChild(option);
+        }
     } catch (error) {
         console.error('Error al cargar clases:', error);
+    }
+}
+
+// Función para actualizar el estado de las clases según si tienen alumnos
+async function actualizarEstadoClases() {
+    try {
+        // Obtener todas las clases
+        const todasLasClases = await hacerPeticion('/clases');
+        
+        // Para cada clase, verificar si tiene alumnos y actualizar su estado
+        for (const clase of todasLasClases) {
+            const tieneAlumnos = claseTieneAlumnos(clase.id);
+            const nuevoEstado = tieneAlumnos ? 1 : 0; // 1 = activa, 0 = desactivada
+            
+            // Solo actualizar si el estado es diferente
+            if (clase.activa !== nuevoEstado) {
+                await hacerPeticion(`/clases/${clase.id}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        nombre: clase.nombre,
+                        dia: clase.dia,
+                        hora: clase.hora,
+                        precio: clase.precio,
+                        activa: nuevoEstado
+                    })
+                });
+            }
+        }
+        
+        // Recargar las clases para actualizar la UI
+        await cargarClases();
+    } catch (error) {
+        console.error('Error al actualizar estado de clases:', error);
     }
 }
 
@@ -867,41 +904,188 @@ function renderizarAsignaciones() {
     const tbody = document.querySelector('#asignacionesTable tbody');
     tbody.innerHTML = '';
 
+    // Agrupar asignaciones por clase
+    const clasesConAsignaciones = {};
+    
     asignaciones.forEach(asignacion => {
+        if (!clasesConAsignaciones[asignacion.clase_id]) {
+            clasesConAsignaciones[asignacion.clase_id] = {
+                id: asignacion.clase_id,
+                nombre: asignacion.clase_nombre,
+                dia: asignacion.clase_dia,
+                hora: asignacion.clase_hora,
+                precio: asignacion.clase_precio,
+                cantidad_alumnos: 0,
+                asignaciones: []
+            };
+        }
+        clasesConAsignaciones[asignacion.clase_id].cantidad_alumnos++;
+        clasesConAsignaciones[asignacion.clase_id].asignaciones.push(asignacion);
+    });
+
+    // Renderizar cada clase con sus asignaciones
+    Object.values(clasesConAsignaciones).forEach(clase => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td>${asignacion.id}</td>
-            <td>${asignacion.alumno_nombre}</td>
-            <td>${asignacion.clase_nombre}</td>
-            <td>${asignacion.fecha_inicio}</td>
+            <td>${clase.id}</td>
             <td>
-                <button class="btn btn-sm btn-warning me-1" onclick="editarAsignacion(${asignacion.id})">
-                    <i class="bi bi-pencil"></i>
+                <strong>${clase.nombre}</strong><br>
+                <small class="text-muted">
+                    <i class="bi bi-calendar-week"></i> ${clase.dia} ${clase.hora}<br>
+                    <i class="bi bi-currency-dollar"></i> $${clase.precio || '0'}<br>
+                    <i class="bi bi-people"></i> ${clase.cantidad_alumnos} alumno(s)
+                </small>
+            </td>
+            <td>
+                <button class="btn btn-sm btn-info me-1" onclick="verDetallesClase(${clase.id})" title="Ver detalles">
+                    <i class="bi bi-eye"></i> Ver
                 </button>
-                <button class="btn btn-sm btn-danger" onclick="eliminarAsignacion(${asignacion.id})">
-                    <i class="bi bi-trash"></i>
+                <button class="btn btn-sm btn-warning" onclick="editarAsignacionPorClase(${clase.id})" title="Modificar asignación">
+                    <i class="bi bi-pencil"></i> Modificar
                 </button>
             </td>
         `;
         tbody.appendChild(tr);
     });
+
+    // Si no hay asignaciones, mostrar mensaje
+    if (Object.keys(clasesConAsignaciones).length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">No hay asignaciones registradas</td></tr>';
+    }
 }
 
+// Variables globales para vista de clase
+let verClaseIdActual = null;
+
+// Función para ver detalles de una clase con sus alumnos
+function verDetallesClase(claseId) {
+    const clase = clases.find(c => c.id === claseId);
+    if (!clase) {
+        mostrarMensaje('Clase no encontrada', 'error');
+        return;
+    }
+
+    // Guardar ID actual para uso posterior
+    verClaseIdActual = claseId;
+
+    // Llenar información de la clase
+    document.getElementById('verClaseNombre').textContent = clase.nombre;
+    document.getElementById('verClaseDia').textContent = clase.dia;
+    document.getElementById('verClaseHora').textContent = clase.hora;
+    document.getElementById('verClasePrecio').textContent = clase.precio || '0';
+
+    // Obtener alumnos asignados a esta clase
+    const asignacionesDeClase = asignaciones.filter(a => a.clase_id === claseId);
+    const alumnosDeClase = asignacionesDeClase.map(a => {
+        const alumno = alumnos.find(al => al.id === a.alumno_id);
+        return {
+            ...alumno,
+            fecha_inicio: a.fecha_inicio,
+            estado: a.estado || 'Activa'
+        };
+    });
+
+    // Actualizar contador
+    document.getElementById('verClaseCantidadAlumnos').textContent = alumnosDeClase.length;
+
+    // Llenar tabla de alumnos
+    const tbody = document.getElementById('verClaseAlumnos');
+    tbody.innerHTML = '';
+
+    if (alumnosDeClase.length === 0) {
+        document.getElementById('verClaseSinAlumnos').style.display = 'block';
+    } else {
+        document.getElementById('verClaseSinAlumnos').style.display = 'none';
+        
+        // Ordenar alumnos por apellido
+        alumnosDeClase.sort((a, b) => {
+            const apellidoA = a.apellido || a.nombre || '';
+            const apellidoB = b.apellido || b.nombre || '';
+            return apellidoA.localeCompare(apellidoB);
+        });
+
+        alumnosDeClase.forEach(alumno => {
+            const tr = document.createElement('tr');
+            const nombreCompleto = alumno.apellido 
+                ? `${alumno.apellido}, ${alumno.nombre}`
+                : alumno.nombre;
+            
+            tr.innerHTML = `
+                <td>${nombreCompleto}</td>
+                <td>${alumno.telefono || ''}</td>
+                <td>${alumno.fecha_inicio}</td>
+                <td>
+                    <span class="badge bg-${alumno.estado === 'Activa' ? 'success' : 'secondary'}">
+                        ${alumno.estado}
+                    </span>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    // Abrir modal
+    const modal = new bootstrap.Modal(document.getElementById('verClaseModal'));
+    modal.show();
+}
+
+// Función para editar asignación por clase (reutiliza la funcionalidad existente)
+function editarAsignacionPorClase(claseId) {
+    // Cerrar modal de vista si está abierto
+    const modalVista = bootstrap.Modal.getInstance(document.getElementById('verClaseModal'));
+    if (modalVista) {
+        modalVista.hide();
+    }
+
+    // Obtener información de la clase
+    const clase = clases.find(c => c.id === claseId);
+    if (!clase) {
+        mostrarMensaje('Clase no encontrada', 'error');
+        return;
+    }
+
+    // Configurar variables globales para edición
+    claseSeleccionadaId = claseId;
+    claseSeleccionadaNombre = `${clase.nombre} - ${clase.dia} ${clase.hora}`;
+    
+    // Obtener alumnos actualmente asignados a esta clase
+    const alumnosAsignados = asignaciones
+        .filter(a => a.clase_id === claseId)
+        .map(a => a.alumno_id);
+    
+    alumnosSeleccionados = new Set(alumnosAsignados);
+
+    // Cambiar el título del modal
+    document.querySelector('#asignacionModal .modal-title').textContent = 'Modificar Asignación de Clase';
+
+    // Mostrar información de la clase seleccionada
+    document.getElementById('claseSeleccionadaNombre').textContent = claseSeleccionadaNombre;
+
+    // Ocultar paso 1 y mostrar paso 2 directamente
+    document.getElementById('paso1SeleccionClase').style.display = 'none';
+    document.getElementById('paso2SeleccionAlumnos').style.display = 'block';
+    document.getElementById('btnGuardarAsignacion').style.display = 'inline-block';
+
+    // Establecer una fecha por defecto (hoy)
+    const hoy = new Date().toISOString().split('T')[0];
+    document.getElementById('asignacionFecha').value = hoy;
+
+    // Cargar alumnos disponibles y seleccionados
+    cargarAlumnosDisponibles();
+    actualizarCuadriculaSeleccionados();
+
+    // Abrir el modal de asignación
+    const modal = new bootstrap.Modal(document.getElementById('asignacionModal'));
+    modal.show();
+}
+
+// Mantener la función original para compatibilidad, pero redirigir a la nueva funcionalidad
 async function editarAsignacion(id) {
     const asignacion = asignaciones.find(a => a.id === id);
     if (!asignacion) return;
 
-    // Llenar el formulario con los datos de la asignación
-    document.getElementById('asignacionAlumno').value = asignacion.alumno_id;
-    document.getElementById('asignacionClase').value = asignacion.clase_id;
-    document.getElementById('asignacionFecha').value = asignacion.fecha_inicio;
-
-    // Cambiar el título del modal
-    document.querySelector('#asignacionModal .modal-title').textContent = 'Editar Asignación';
-
-    // Abrir el modal
-    const modal = new bootstrap.Modal(document.getElementById('asignacionModal'));
-    modal.show();
+    // Redirigir a la edición por clase
+    editarAsignacionPorClase(asignacion.clase_id);
 }
 
 async function eliminarAsignacion(id) {
@@ -949,6 +1133,343 @@ function mostrarMensaje(mensaje, tipo) {
         document.body.removeChild(toastContainer);
     }, 5000);
 }
+
+// Variables globales para asignación múltiple
+let claseSeleccionadaId = null;
+let claseSeleccionadaNombre = '';
+let alumnosSeleccionados = new Set();
+
+// Función para inicializar nueva asignación (limpia el estado anterior)
+function nuevaAsignacion() {
+    // Limpiar variables globales
+    claseSeleccionadaId = null;
+    claseSeleccionadaNombre = '';
+    alumnosSeleccionados.clear();
+    
+    // Restaurar título del modal
+    document.querySelector('#asignacionModal .modal-title').textContent = 'Asignación de Alumnos a Clase';
+    
+    // Limpiar información de clase seleccionada
+    document.getElementById('claseSeleccionadaNombre').textContent = '';
+    
+    // Resetear formulario
+    document.getElementById('asignacionFecha').value = '';
+    document.getElementById('asignacionClase').value = '';
+    document.getElementById('btnSeleccionarClase').disabled = true;
+    
+    // Mostrar paso 1 y ocultar paso 2
+    document.getElementById('paso1SeleccionClase').style.display = 'block';
+    document.getElementById('paso2SeleccionAlumnos').style.display = 'none';
+    document.getElementById('btnGuardarAsignacion').style.display = 'none';
+    
+    // Limpiar cuadrícula de seleccionados
+    document.getElementById('cuadriculaAlumnosSeleccionados').innerHTML = '';
+    document.getElementById('contadorSeleccionados').textContent = '0';
+    document.getElementById('mensajeSinSeleccion').style.display = 'block';
+    
+    // Actualizar select de clases para mostrar solo clases sin alumnos
+    actualizarSelectClasesAsignacion();
+    
+    // Abrir el modal
+    const modal = new bootstrap.Modal(document.getElementById('asignacionModal'));
+    modal.show();
+}
+
+// Funciones para el nuevo flujo de asignación
+function seleccionarClaseAsignacion() {
+    const selectClase = document.getElementById('asignacionClase');
+    const claseId = parseInt(selectClase.value);
+    
+    if (!claseId) {
+        mostrarMensaje('Por favor seleccione una clase', 'error');
+        return;
+    }
+    
+    const clase = clases.find(c => c.id === claseId);
+    if (!clase) {
+        mostrarMensaje('Clase no encontrada', 'error');
+        return;
+    }
+    
+    // Guardar clase seleccionada
+    claseSeleccionadaId = claseId;
+    claseSeleccionadaNombre = `${clase.nombre} - ${clase.dia} ${clase.hora}`;
+    
+    // Actualizar UI
+    document.getElementById('claseSeleccionadaNombre').textContent = claseSeleccionadaNombre;
+    
+    // Cambiar al paso 2
+    document.getElementById('paso1SeleccionClase').style.display = 'none';
+    document.getElementById('paso2SeleccionAlumnos').style.display = 'block';
+    document.getElementById('btnGuardarAsignacion').style.display = 'inline-block';
+    
+    // Cargar alumnos disponibles
+    cargarAlumnosDisponibles();
+}
+
+function volverPaso1() {
+    // Limpiar selección
+    claseSeleccionadaId = null;
+    claseSeleccionadaNombre = '';
+    alumnosSeleccionados.clear();
+    
+    // Volver al paso 1
+    document.getElementById('paso2SeleccionAlumnos').style.display = 'none';
+    document.getElementById('paso1SeleccionClase').style.display = 'block';
+    document.getElementById('btnGuardarAsignacion').style.display = 'none';
+    
+    // Limpiar formulario
+    document.getElementById('asignacionFecha').value = '';
+    document.getElementById('asignacionClase').value = '';
+    document.getElementById('btnSeleccionarClase').disabled = true;
+}
+
+function cargarAlumnosDisponibles() {
+    const contenedor = document.getElementById('listaAlumnosDisponibles');
+    const busqueda = document.getElementById('busquedaAlumnoAsignacion').value.trim().toLowerCase();
+    
+    // Obtener alumnos activos
+    const alumnosActivos = alumnos.filter(a => a.activo === 1);
+    
+    // Filtrar por búsqueda (solo por apellido)
+    let alumnosFiltrados = alumnosActivos;
+    if (busqueda) {
+        alumnosFiltrados = alumnosActivos.filter(alumno => {
+            const apellido = alumno.apellido || '';
+            return apellido.toLowerCase().includes(busqueda);
+        });
+    }
+    
+    // Ordenar alfabéticamente por apellido
+    const alumnosOrdenados = alumnosFiltrados.sort((a, b) => {
+        const apellidoA = a.apellido || a.nombre || '';
+        const apellidoB = b.apellido || b.nombre || '';
+        return apellidoA.localeCompare(apellidoB);
+    });
+    
+    // Generar HTML
+    contenedor.innerHTML = '';
+    alumnosOrdenados.forEach(alumno => {
+        const nombreCompleto = alumno.apellido 
+            ? `${alumno.apellido}, ${alumno.nombre}`
+            : alumno.nombre;
+            
+        const estaSeleccionado = alumnosSeleccionados.has(alumno.id);
+        
+        const divAlumno = document.createElement('div');
+        divAlumno.className = `alumno-item p-2 mb-2 border rounded ${estaSeleccionado ? 'bg-primary text-white' : 'bg-light'}`;
+        divAlumno.style.cursor = 'pointer';
+        divAlumno.innerHTML = `
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>${nombreCompleto}</strong>
+                    <br>
+                    <small>${alumno.telefono || ''}</small>
+                </div>
+                <div>
+                    ${estaSeleccionado 
+                        ? '<i class="bi bi-check-circle-fill text-success"></i>' 
+                        : '<i class="bi bi-circle text-muted"></i>'}
+                </div>
+            </div>
+        `;
+        
+        divAlumno.onclick = () => toggleSeleccionAlumno(alumno);
+        contenedor.appendChild(divAlumno);
+    });
+    
+    if (alumnosOrdenados.length === 0) {
+        contenedor.innerHTML = '<div class="text-muted text-center py-3">No se encontraron alumnos</div>';
+    }
+}
+
+function toggleSeleccionAlumno(alumno) {
+    if (alumnosSeleccionados.has(alumno.id)) {
+        alumnosSeleccionados.delete(alumno.id);
+    } else {
+        alumnosSeleccionados.add(alumno.id);
+    }
+    
+    // Actualizar ambas listas
+    cargarAlumnosDisponibles();
+    actualizarCuadriculaSeleccionados();
+}
+
+function actualizarCuadriculaSeleccionados() {
+    const cuadricula = document.getElementById('cuadriculaAlumnosSeleccionados');
+    const contador = document.getElementById('contadorSeleccionados');
+    const mensajeSinSeleccion = document.getElementById('mensajeSinSeleccion');
+    
+    contador.textContent = alumnosSeleccionados.size;
+    
+    if (alumnosSeleccionados.size === 0) {
+        cuadricula.innerHTML = '';
+        mensajeSinSeleccion.style.display = 'block';
+        return;
+    }
+    
+    mensajeSinSeleccion.style.display = 'none';
+    
+    // Obtener alumnos seleccionados
+    const alumnosSeleccionadosArray = alumnos.filter(a => alumnosSeleccionados.has(a.id));
+    
+    // Generar cuadrícula
+    cuadricula.innerHTML = '';
+    alumnosSeleccionadosArray.forEach(alumno => {
+        const nombreCompleto = alumno.apellido 
+            ? `${alumno.apellido}, ${alumno.nombre}`
+            : alumno.nombre;
+            
+        const col = document.createElement('div');
+        col.className = 'col-md-6 col-lg-4';
+        col.innerHTML = `
+            <div class="card h-100">
+                <div class="card-body p-2">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h6 class="card-title mb-1">${nombreCompleto}</h6>
+                            <small class="text-muted">${alumno.telefono || ''}</small>
+                        </div>
+                        <button class="btn btn-sm btn-outline-danger" onclick="quitarAlumnoSeleccionado(${alumno.id})" title="Quitar">
+                            <i class="bi bi-x"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+        cuadricula.appendChild(col);
+    });
+}
+
+function quitarAlumnoSeleccionado(alumnoId) {
+    alumnosSeleccionados.delete(alumnoId);
+    cargarAlumnosDisponibles();
+    actualizarCuadriculaSeleccionados();
+}
+
+function filtrarAlumnosPorTexto() {
+    cargarAlumnosDisponibles();
+}
+
+function limpiarBusquedaAlumnoAsignacion() {
+    document.getElementById('busquedaAlumnoAsignacion').value = '';
+    cargarAlumnosDisponibles();
+}
+
+// Modificar la función guardarAsignacion para manejar múltiples alumnos
+async function guardarAsignacion() {
+    const fecha = document.getElementById('asignacionFecha').value;
+    
+    if (!claseSeleccionadaId) {
+        mostrarMensaje('Por favor seleccione una clase', 'error');
+        return;
+    }
+    
+    if (alumnosSeleccionados.size === 0) {
+        mostrarMensaje('Por favor seleccione al menos un alumno', 'error');
+        return;
+    }
+    
+    if (!fecha) {
+        mostrarMensaje('Por favor seleccione una fecha de inicio', 'error');
+        return;
+    }
+    
+    try {
+        // Verificar si es edición o creación
+        const asignacionesExistentes = asignaciones.filter(a => a.clase_id === claseSeleccionadaId);
+        const esEdicion = asignacionesExistentes.length > 0;
+        
+        if (esEdicion) {
+            // Modo edición: agregar nuevos y eliminar deseleccionados
+            const alumnosActuales = new Set(asignacionesExistentes.map(a => a.alumno_id));
+            
+            // Alumnos a agregar (seleccionados pero no asignados)
+            const alumnosAAgregar = Array.from(alumnosSeleccionados).filter(id => !alumnosActuales.has(id));
+            
+            // Alumnos a eliminar (asignados pero no seleccionados)
+            const alumnosAEliminar = Array.from(alumnosActuales).filter(id => !alumnosSeleccionados.has(id));
+            
+            // Eliminar asignaciones que ya no se quieren
+            for (const alumnoId of alumnosAEliminar) {
+                const asignacionAEliminar = asignacionesExistentes.find(a => a.alumno_id === alumnoId);
+                if (asignacionAEliminar) {
+                    await hacerPeticion(`/asignaciones/${asignacionAEliminar.id}`, {
+                        method: 'DELETE'
+                    });
+                }
+            }
+            
+            // Agregar nuevas asignaciones
+            for (const alumnoId of alumnosAAgregar) {
+                const asignacion = {
+                    alumno_id: alumnoId,
+                    clase_id: claseSeleccionadaId,
+                    fecha_inicio: fecha,
+                    estado: 'Activa'
+                };
+                await hacerPeticion('/asignaciones', {
+                    method: 'POST',
+                    body: JSON.stringify(asignacion)
+                });
+            }
+            
+            const mensaje = alumnosAAgregar.length > 0 && alumnosAEliminar.length > 0
+                ? `${alumnosAAgregar.length} alumno(s) agregado(s) y ${alumnosAEliminar.length} eliminado(s) exitosamente`
+                : alumnosAAgregar.length > 0
+                    ? `${alumnosAAgregar.length} alumno(s) agregado(s) exitosamente`
+                    : `${alumnosAEliminar.length} alumno(s) eliminado(s) exitosamente`;
+            
+            mostrarMensaje(mensaje, 'success');
+        } else {
+            // Modo creación: crear todas las asignaciones
+            const promesas = Array.from(alumnosSeleccionados).map(alumnoId => {
+                const asignacion = {
+                    alumno_id: alumnoId,
+                    clase_id: claseSeleccionadaId,
+                    fecha_inicio: fecha,
+                    estado: 'Activa'
+                };
+                return hacerPeticion('/asignaciones', {
+                    method: 'POST',
+                    body: JSON.stringify(asignacion)
+                });
+            });
+            
+            await Promise.all(promesas);
+            mostrarMensaje(`${alumnosSeleccionados.size} alumno(s) asignado(s) exitosamente a la clase`, 'success');
+        }
+        
+        // Cerrar modal y recargar datos
+        const modal = bootstrap.Modal.getInstance(document.getElementById('asignacionModal'));
+        modal.hide();
+        
+        await cargarAsignaciones();
+        
+        // Actualizar el estado de las clases según si tienen alumnos
+        await actualizarEstadoClases();
+        
+        // Resetear variables
+        claseSeleccionadaId = null;
+        claseSeleccionadaNombre = '';
+        alumnosSeleccionados.clear();
+        
+    } catch (error) {
+        console.error('Error al guardar asignaciones:', error);
+        mostrarMensaje('Error al guardar las asignaciones', 'error');
+    }
+}
+
+// Actualizar la función que maneja el cambio en el select de clases
+document.addEventListener('DOMContentLoaded', function() {
+    const selectClase = document.getElementById('asignacionClase');
+    if (selectClase) {
+        selectClase.addEventListener('change', function() {
+            const btnSeleccionar = document.getElementById('btnSeleccionarClase');
+            btnSeleccionar.disabled = !this.value;
+        });
+    }
+});
 
 // Inicialización
 async function init() {
