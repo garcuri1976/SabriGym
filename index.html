@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control de Gimnasio</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-primary">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1">
+                <i class="bi bi-activity"></i> Control de Gimnasio
+            </span>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <ul class="nav nav-tabs" id="mainTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="alumnos-tab" data-bs-toggle="tab" data-bs-target="#alumnos" type="button" role="tab">
+                    <i class="bi bi-people"></i> Alumnos
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="clases-tab" data-bs-toggle="tab" data-bs-target="#clases" type="button" role="tab">
+                    <i class="bi bi-calendar-week"></i> Clases/Turnos
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="asignaciones-tab" data-bs-toggle="tab" data-bs-target="#asignaciones" type="button" role="tab">
+                    <i class="bi bi-person-plus"></i> Asignaciones
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="pagos-tab" data-bs-toggle="tab" data-bs-target="#pagos" type="button" role="tab">
+                    <i class="bi bi-cash-coin"></i> Pagos
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content mt-3" id="mainTabsContent">
+            <!-- Tab Alumnos -->
+            <div class="tab-pane fade show active" id="alumnos" role="tabpanel">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Gestión de Alumnos</h5>
+                        <div class="d-flex align-items-center">
+                            <div class="input-group me-2" style="width: 250px;">
+                                <input type="text" class="form-control" id="busquedaApellido" placeholder="Buscar por apellido...">
+                                <button class="btn btn-outline-primary" onclick="buscarPorApellido()">
+                                    <i class="bi bi-search"></i> Buscar
+                                </button>
+                            </div>
+                            <button class="btn btn-primary me-2" data-bs-toggle="modal" data-bs-target="#alumnoModal">
+                                <i class="bi bi-plus-circle"></i> Nuevo Alumno
+                            </button>
+                            <button class="btn btn-secondary" onclick="mostrarTodosAlumnos()">
+                                <i class="bi bi-arrow-clockwise"></i> Mostrar Todos
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-striped" id="alumnosTable">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Nombre</th>
+                                        <th>Apellido</th>
+                                        <th>Teléfono</th>
+                                        <th>Email</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        <!-- Paginación -->
+                        <div class="d-flex justify-content-between align-items-center mt-3">
+                            <div>
+                                <span id="infoPaginacion" class="text-muted">Mostrando 0 de 0 registros</span>
+                            </div>
+                            <nav>
+                                <ul class="pagination mb-0" id="paginacionAlumnos">
+                                    <li class="page-item disabled">
+                                        <a class="page-link" href="#" onclick="cambiarPagina('anterior')">Anterior</a>
+                                    </li>
+                                    <li class="page-item active">
+                                        <a class="page-link" href="#" onclick="cambiarPagina(1)">1</a>
+                                    </li>
+                                    <li class="page-item disabled">
+                                        <a class="page-link" href="#" onclick="cambiarPagina('siguiente')">Siguiente</a>
+                                    </li>
+                                </ul>
+                            </nav>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Clases -->
+            <div class="tab-pane fade" id="clases" role="tabpanel">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Gestión de Clases/Turnos</h5>
+                        <div class="d-flex align-items-center">
+                            <div class="input-group me-2" style="width: 250px;">
+                                <input type="text" class="form-control" id="busquedaClase" placeholder="Buscar por nombre...">
+                                <button class="btn btn-outline-primary" onclick="buscarPorNombreClase()">
+                                    <i class="bi bi-search"></i> Buscar
+                                </button>
+                            </div>
+                            <button class="btn btn-primary me-2" data-bs-toggle="modal" data-bs-target="#claseModal">
+                                <i class="bi bi-plus-circle"></i> Nueva Clase
+                            </button>
+                            <button class="btn btn-secondary" onclick="mostrarTodasClases()">
+                                <i class="bi bi-arrow-clockwise"></i> Mostrar Todos
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-striped" id="clasesTable">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Nombre</th>
+                                        <th>Día</th>
+                                        <th>Hora</th>
+                                        <th>Precio</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        <!-- Paginación -->
+                        <div class="d-flex justify-content-between align-items-center mt-3">
+                            <div>
+                                <span id="infoPaginacionClases" class="text-muted">Mostrando 0 de 0 registros</span>
+                            </div>
+                            <nav>
+                                <ul class="pagination mb-0" id="paginacionClases">
+                                    <li class="page-item disabled">
+                                        <a class="page-link" href="#" onclick="cambiarPaginaClases('anterior')">Anterior</a>
+                                    </li>
+                                    <li class="page-item active">
+                                        <a class="page-link" href="#" onclick="cambiarPaginaClases(1)">1</a>
+                                    </li>
+                                    <li class="page-item disabled">
+                                        <a class="page-link" href="#" onclick="cambiarPaginaClases('siguiente')">Siguiente</a>
+                                    </li>
+                                </ul>
+                            </nav>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Asignaciones -->
+            <div class="tab-pane fade" id="asignaciones" role="tabpanel">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Asignación de Alumnos a Clases</h5>
+                        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#asignacionModal">
+                            <i class="bi bi-plus-circle"></i> Nueva Asignación
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-striped" id="asignacionesTable">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Alumno</th>
+                                        <th>Clase</th>
+                                        <th>Fecha Inicio</th>
+                                        <th>Estado</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Pagos -->
+            <div class="tab-pane fade" id="pagos" role="tabpanel">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Control de Pagos</h5>
+                        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#pagoModal">
+                            <i class="bi bi-plus-circle"></i> Nuevo Pago
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-striped" id="pagosTable">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Alumno</th>
+                                        <th>Clase</th>
+                                        <th>Monto</th>
+                                        <th>Fecha</th>
+                                        <th>Estado</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Alumno -->
+    <div class="modal fade" id="alumnoModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Nuevo Alumno</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="alumnoForm">
+                        <div class="mb-3">
+                            <label class="form-label">Nombre</label>
+                            <input type="text" class="form-control" id="alumnoNombre" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Apellido</label>
+                            <input type="text" class="form-control" id="alumnoApellido" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Teléfono</label>
+                            <input type="tel" class="form-control" id="alumnoTelefono" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Email</label>
+                            <input type="email" class="form-control" id="alumnoEmail">
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" onclick="guardarAlumno()">Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Clase -->
+    <div class="modal fade" id="claseModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Nueva Clase</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="claseForm">
+                        <div class="mb-3">
+                            <label class="form-label">Nombre de la Clase</label>
+                            <input type="text" class="form-control" id="claseNombre" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Día</label>
+                            <select class="form-select" id="claseDia" required>
+                                <option value="">Seleccionar...</option>
+                                <option value="Lunes">Lunes</option>
+                                <option value="Martes">Martes</option>
+                                <option value="Miércoles">Miércoles</option>
+                                <option value="Jueves">Jueves</option>
+                                <option value="Viernes">Viernes</option>
+                                <option value="Sábado">Sábado</option>
+                                <option value="Domingo">Domingo</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Hora</label>
+                            <input type="time" class="form-control" id="claseHora" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Precio Mensual</label>
+                            <input type="number" class="form-control" id="clasePrecio" step="0.01" required>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" onclick="guardarClase()">Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Asignación -->
+    <div class="modal fade" id="asignacionModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Nueva Asignación</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="asignacionForm">
+                        <div class="mb-3">
+                            <label class="form-label">Alumno</label>
+                            <div class="input-group mb-2">
+                                <input type="text" class="form-control" id="busquedaAlumnoAsignacion" placeholder="Buscar alumno por apellido o nombre..." style="max-width: 300px;" oninput="filtrarAlumnosPorLetra()">
+                                <button class="btn btn-outline-secondary" type="button" onclick="limpiarBusquedaAlumnoAsignacion()">
+                                    <i class="bi bi-x-circle"></i> Limpiar
+                                </button>
+                            </div>
+                            <select class="form-select" id="asignacionAlumno" required size="6" style="height: auto;">
+                                <option value="">Seleccionar...</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Clase</label>
+                            <div class="input-group mb-2">
+                                <input type="text" class="form-control" id="busquedaClaseAsignacion" placeholder="Buscar clase por nombre, día u hora..." style="max-width: 300px;" oninput="filtrarClasesPorTexto()">
+                                <button class="btn btn-outline-secondary" type="button" onclick="limpiarBusquedaClaseAsignacion()">
+                                    <i class="bi bi-x-circle"></i> Limpiar
+                                </button>
+                            </div>
+                            <select class="form-select" id="asignacionClase" required size="4" style="height: auto;">
+                                <option value="">Seleccionar...</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Fecha de Inicio</label>
+                            <input type="date" class="form-control" id="asignacionFecha" required>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" onclick="guardarAsignacion()">Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Pago -->
+    <div class="modal fade" id="pagoModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Nuevo Pago</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="pagoForm">
+                        <div class="mb-3">
+                            <label class="form-label">Alumno</label>
+                            <select class="form-select" id="pagoAlumno" required>
+                                <option value="">Seleccionar...</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Clase</label>
+                            <select class="form-select" id="pagoClase" required>
+                                <option value="">Seleccionar...</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Monto</label>
+                            <input type="number" class="form-control" id="pagoMonto" step="0.01" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Fecha de Pago</label>
+                            <input type="date" class="form-control" id="pagoFecha" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Estado</label>
+                            <select class="form-select" id="pagoEstado" required>
+                                <option value="Pagado">Pagado</option>
+                                <option value="Pendiente">Pendiente</option>
+                            </select>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" onclick="guardarPago()">Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="script-simple.js"></script>
+</body>
+</html>
